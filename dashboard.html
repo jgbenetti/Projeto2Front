@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Clube do Livro</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+ 
+  <!-- Navbar -->
+  <nav class="navbar">
+    <span class="navbar-brand">Clube do Livro</span>
+    <div class="navbar-user">
+      <span>Olá, <strong id="userName"></strong></span>
+      <button class="btn btn-ghost" onclick="logout()">Sair</button>
+    </div>
+  </nav>
+ 
+  <div class="page-wrapper wide">
+ 
+    <!-- Perfil -->
+    <p class="section-title">Meu perfil</p>
+    <div class="card" id="perfil">
+      <p class="text-muted">Carregando...</p>
+    </div>
+ 
+    <hr class="divider"/>
+ 
+    <!-- Grupos (ainda não existe endpoint na API) -->
+    <p class="section-title">Meus grupos</p>
+    <div id="grupos-container" class="cards-grid">
+      <p class="text-muted">Em breve: aqui vão aparecer os grupos de leitura dos quais você participa.</p>
+    </div>
+ 
+  </div>
+ 
+  <script src="api.js"></script>
+  <script src="auth.js"></script>
+  <script>
+    checkAuth().then(user => {
+      if (user) {
+        document.getElementById('userName').textContent = user.nome;
+        carregarPerfil(user.id);
+      }
+    });
+ 
+    async function carregarPerfil(id) {
+      const card = document.getElementById("perfil");
+      try {
+        const response = await apiFetch(`/api/Usuario/${id}`);
+        if (!response.ok) throw new Error(await lerErro(response));
+        const u = await response.json();
+ 
+        card.innerHTML = "";
+ 
+        const nome = document.createElement("h2");
+        nome.textContent = u.nome;
+        card.appendChild(nome);
+ 
+        const meta = document.createElement("p");
+        meta.className = "card-meta";
+        meta.textContent = `@${u.nomeUsuario} · membro desde ${new Date(u.dataCadastro).toLocaleDateString("pt-BR")}`;
+        card.appendChild(meta);
+ 
+        const bio = document.createElement("p");
+        bio.className = u.bio ? "" : "text-muted";
+        bio.textContent = u.bio || "Você ainda não escreveu uma bio.";
+        card.appendChild(bio);
+ 
+        if (u.generosFavoritos) {
+          const generos = document.createElement("p");
+          generos.className = "text-muted text-small mt-1";
+          generos.textContent = `Gêneros favoritos: ${u.generosFavoritos}`;
+          card.appendChild(generos);
+        }
+      } catch (err) {
+        card.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted";
+        erro.textContent = `Erro ao carregar perfil: ${err.message}`;
+        card.appendChild(erro);
+      }
+    }
+  </script>
+</body>
+</html>

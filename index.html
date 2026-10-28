@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cadastro</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+ 
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <h1>Criar conta</h1>
+      <p class="subtitle">Preencha os campos para se cadastrar.</p>
+ 
+      <div class="form-group">
+        <label for="userName">Nome</label>
+        <input type="text" id="userName" name="userName" placeholder="Seu nome"/>
+      </div>
+
+      <div class="form-group">
+        <label for="userHandle">Nome de usuário</label>
+        <input type="text" id="userHandle" name="userHandle" placeholder="ex.: ana_le" maxlength="30"/>
+      </div>
+ 
+      <div class="form-group">
+        <label for="userEmail">Email</label>
+        <input type="email" id="userEmail" name="userEmail" placeholder="seu@email.com"/>
+      </div>
+ 
+      <div class="form-group">
+        <label for="userPassword">Senha</label>
+        <input type="password" id="userPassword" name="userPassword" placeholder="Mínimo de 8 caracteres"/>
+      </div>
+ 
+      <button class="btn btn-primary" style="width:100%" onclick="EnviarDadosUsuario()">Cadastrar</button>
+ 
+      <p id="demo" class="msg"></p>
+ 
+      <p class="text-muted text-small mt-2" style="text-align:center">
+        Já tem conta? <a href="login.html" style="color:var(--accent)">Entrar</a>
+      </p>
+    </div>
+  </div>
+ 
+  <script src="api.js"></script>
+  <script>
+    async function EnviarDadosUsuario() {
+      const msgEl = document.getElementById("demo");
+ 
+      const userName     = document.getElementById("userName").value.trim();
+      const userHandle   = document.getElementById("userHandle").value.trim();
+      const userEmail    = document.getElementById("userEmail").value.trim();
+      const userPassword = document.getElementById("userPassword").value;
+ 
+      if (!userName || !userHandle || !userEmail || !userPassword) {
+        msgEl.textContent = "Preencha todos os campos!";
+        msgEl.className = "msg error";
+        return;
+      }
+ 
+      const cadastro = { nome: userName, nomeUsuario: userHandle, email: userEmail, senha: userPassword };
+ 
+      try {
+        const response = await apiFetch("/api/Usuario", {
+          method: "POST",
+          body: JSON.stringify(cadastro)
+        });
+ 
+        if (response.ok) {
+          const resultado = await response.json();
+          msgEl.textContent = `Usuário ${resultado.nome} cadastrado com sucesso! Redirecionando para o login...`;
+          msgEl.className = "msg success";
+          setTimeout(() => window.location.href = "login.html", 1500);
+        } else {
+          msgEl.textContent = `Erro ao cadastrar: ${await lerErro(response)}`;
+          msgEl.className = "msg error";
+        }
+      } catch (error) {
+        msgEl.textContent = "Não foi possível conectar à API. Ela está rodando?";
+        msgEl.className = "msg error";
+      }
+    }
+  </script>
+</body>
+</html>
