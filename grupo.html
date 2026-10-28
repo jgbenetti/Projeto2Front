@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Grupo · Clube do Livro</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-left">
+      <a class="navbar-brand" href="dashboard.html">Clube do Livro</a>
+      <div class="navbar-links">
+        <a href="dashboard.html">Início</a>
+        <a href="explorar.html">Explorar grupos</a>
+      </div>
+    </div>
+    <div class="navbar-user">
+      <span>Olá, <strong id="userName"></strong></span>
+      <button class="btn btn-ghost" onclick="logout()">Sair</button>
+    </div>
+  </nav>
+
+  <div class="page-wrapper wide">
+
+    <!-- Cabeçalho do grupo -->
+    <div id="grupo-header">
+      <p class="text-muted">Carregando...</p>
+    </div>
+    <p id="grupoMsg" class="msg"></p>
+
+    <div id="conteudo" hidden>
+
+      <!-- Leituras -->
+      <div class="section-header mt-3">
+        <p class="section-title">Leituras</p>
+        <button class="btn btn-outline" id="btnAgendar" onclick="mostrarFormLeitura(true)" hidden>+ Agendar leitura</button>
+      </div>
+
+      <!-- Formulário de agendamento (só para o admin) -->
+      <div class="card" id="formLeitura" hidden>
+        <h2>Agendar leitura</h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="livroTitulo">Título do livro</label>
+            <input type="text" id="livroTitulo" maxlength="200" placeholder="ex.: Duna"/>
+          </div>
+          <div class="form-group">
+            <label for="livroAutor">Autor</label>
+            <input type="text" id="livroAutor" maxlength="200" placeholder="ex.: Frank Herbert"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="livroIsbn">ISBN (opcional)</label>
+            <input type="text" id="livroIsbn" maxlength="17" placeholder="Busca a capa automaticamente"/>
+          </div>
+          <div class="form-group">
+            <label for="livroCapa">URL da capa (opcional)</label>
+            <input type="url" id="livroCapa" maxlength="500" placeholder="https://..."/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="dataInicio">Início</label>
+            <input type="date" id="dataInicio"/>
+          </div>
+          <div class="form-group">
+            <label for="dataFim">Fim</label>
+            <input type="date" id="dataFim"/>
+          </div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-primary" onclick="AgendarLeitura()">Agendar</button>
+          <button class="btn btn-ghost" onclick="mostrarFormLeitura(false)">Cancelar</button>
+        </div>
+        <p id="leituraMsg" class="msg"></p>
+      </div>
+
+      <div id="secao-andamento" hidden>
+        <p class="subsection-title">Em andamento</p>
+        <div id="lista-andamento" class="cards-grid"></div>
+      </div>
+
+      <div id="secao-proximas" hidden>
+        <p class="subsection-title">Próximas</p>
+        <div id="lista-proximas" class="cards-grid"></div>
+      </div>
+
+      <div id="secao-encerradas" hidden>
+        <p class="subsection-title">Encerradas</p>
+        <div id="lista-encerradas" class="cards-grid"></div>
+      </div>
+
+      <p id="sem-leituras" class="text-muted" hidden></p>
+
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script src="auth.js"></script>
+  <script src="grupos.js"></script>
+  <script src="leituras.js"></script>
+  <script>
+    const grupoId = new URLSearchParams(window.location.search).get("id");
+    let grupo = null;
+
+    checkAuth().then(user => {
+      if (user) {
+        document.getElementById('userName').textContent = user.nome;
+        carregarGrupo();
+      }
+    });
+
+    // ─── Grupo ─────────────────────────────────────────────────
+
+    async function carregarGrupo() {
+      const header = document.getElementById("grupo-header");
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}`);
+        if (!response.ok) throw new Error(await lerErro(response));
+        grupo = await response.json();
+
+        document.title = `${grupo.nome} · Clube do Livro`;
+        header.innerHTML = "";
+        header.appendChild(criarCabecalho(grupo));
+
+        document.getElementById("conteudo").hidden = false;
+        document.getElementById("btnAgendar").hidden = grupo.meuPapel !== "Admin";
+        carregarLeituras();
+      } catch (err) {
+        header.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted";
+        erro.textContent = `Erro ao carregar grupo: ${err.message}`;
+        header.appendChild(erro);
+      }
+    }
+
+    function criarCabecalho(g) {
+      const div = document.createElement("div");
+
+      const titulo = document.createElement("h1");
+      titulo.textContent = g.nome;
+      if (g.privado) titulo.appendChild(criarBadge("Privado"));
+      if (g.meuPapel === "Admin") titulo.appendChild(criarBadge("Admin", true));
+      div.appendChild(titulo);
+
+      const meta = document.createElement("p");
+      meta.className = "card-meta";
+      const membros = g.totalMembros === 1 ? "1 membro" : `${g.totalMembros} membros`;
+      meta.textContent = `${membros} · criado por @${g.criadorNomeUsuario}`;
+      div.appendChild(meta);
+
+      if (g.descricao) {
+        const descricao = document.createElement("p");
+        descricao.textContent = g.descricao;
+        div.appendChild(descricao);
+      }
+
+      const acoes = document.createElement("div");
+      acoes.className = "card-actions";
+      if (!g.meuPapel) {
+        acoes.appendChild(criarBotao("Entrar no grupo", "btn-primary", () => executar(entrarNoGrupo(g.id))));
+      } else if (g.meuPapel !== "Admin") {
+        acoes.appendChild(criarBadge("Você participa", true));
+        acoes.appendChild(criarBotao("Sair do grupo", "btn-ghost", () => executar(sairDoGrupo(g.id))));
+      }
+      div.appendChild(acoes);
+
+      return div;
+    }
+
+    // Roda entrar/sair, mostra erro se houver e recarrega o grupo
+    async function executar(acao) {
+      const msgEl = document.getElementById("grupoMsg");
+      let erro;
+      try {
+        erro = await acao;
+      } catch {
+        erro = "Não foi possível conectar à API. Ela está rodando?";
+      }
+      msgEl.textContent = erro || "";
+      msgEl.className = erro ? "msg error" : "msg";
+      carregarGrupo();
+    }
+
+    // ─── Leituras ──────────────────────────────────────────────
+
+    async function carregarLeituras() {
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}/leituras`);
+        if (!response.ok) throw new Error(await lerErro(response));
+        const leituras = await response.json();
+
+        const secoes = {
+          EmAndamento: ["secao-andamento", "lista-andamento"],
+          Proxima:     ["secao-proximas",  "lista-proximas"],
+          Encerrada:   ["secao-encerradas","lista-encerradas"]
+        };
+
+        for (const [status, [secaoId, listaId]] of Object.entries(secoes)) {
+          const daSecao = leituras.filter(l => l.status === status);
+          const lista = document.getElementById(listaId);
+          lista.innerHTML = "";
+          daSecao.forEach(l => lista.appendChild(criarCardLeitura(l, { acoes: acoesLeitura })));
+          document.getElementById(secaoId).hidden = daSecao.length === 0;
+        }
+
+        const semLeituras = document.getElementById("sem-leituras");
+        semLeituras.hidden = leituras.length > 0;
+        semLeituras.textContent = grupo.meuPapel === "Admin"
+          ? "Nenhuma leitura agendada ainda. Use \"Agendar leitura\" para escolher o primeiro livro do grupo."
+          : "Nenhuma leitura agendada ainda.";
+      } catch (err) {
+        const semLeituras = document.getElementById("sem-leituras");
+        semLeituras.hidden = false;
+        semLeituras.textContent = `Erro ao carregar leituras: ${err.message}`;
+      }
+    }
+
+    // Só o admin vê o botão de cancelar (leituras encerradas ficam no histórico)
+    function acoesLeitura(leitura) {
+      if (grupo.meuPapel !== "Admin" || leitura.status === "Encerrada") return [];
+      return [criarBotao("Cancelar leitura", "btn-danger", async () => {
+        if (!confirm(`Cancelar a leitura de "${leitura.livroTitulo}"?`)) return;
+        try {
+          const response = await apiFetch(`/api/Leitura/${leitura.id}`, { method: "DELETE" });
+          if (!response.ok) alert(await lerErro(response));
+        } catch {
+          alert("Não foi possível conectar à API. Ela está rodando?");
+        }
+        carregarLeituras();
+      })];
+    }
+
+    // ─── Agendar leitura ───────────────────────────────────────
+
+    // Hoje no formato do input de data (yyyy-mm-dd), no fuso do navegador
+    function hojeIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function mostrarFormLeitura(mostrar) {
+      document.getElementById("formLeitura").hidden = !mostrar;
+      document.getElementById("btnAgendar").hidden = mostrar;
+      if (mostrar) {
+        // Não deixa escolher datas no passado
+        document.getElementById("dataInicio").min = hojeIso();
+        document.getElementById("dataFim").min = hojeIso();
+        document.getElementById("livroTitulo").focus();
+      }
+    }
+
+    async function AgendarLeitura() {
+      const msgEl = document.getElementById("leituraMsg");
+      const campo = id => document.getElementById(id).value.trim();
+
+      const dados = {
+        titulo: campo("livroTitulo"),
+        autor: campo("livroAutor"),
+        isbn: campo("livroIsbn") || null,
+        capaUrl: campo("livroCapa") || null,
+        dataInicio: campo("dataInicio") || null,
+        dataFim: campo("dataFim") || null
+      };
+
+      if (!dados.titulo || !dados.autor || !dados.dataInicio || !dados.dataFim) {
+        msgEl.textContent = "Preencha título, autor e as duas datas!";
+        msgEl.className = "msg error";
+        return;
+      }
+
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}/leituras`, {
+          method: "POST",
+          body: JSON.stringify(dados)
+        });
+
+        if (response.ok) {
+          ["livroTitulo", "livroAutor", "livroIsbn", "livroCapa", "dataInicio", "dataFim"]
+            .forEach(id => document.getElementById(id).value = "");
+          msgEl.className = "msg";
+          mostrarFormLeitura(false);
+          carregarLeituras();
+        } else {
+          msgEl.textContent = `Erro ao agendar: ${await lerErro(response)}`;
+          msgEl.className = "msg error";
+        }
+      } catch (error) {
+        msgEl.textContent = "Não foi possível conectar à API. Ela está rodando?";
+        msgEl.className = "msg error";
+      }
+    }
+  </script>
+</body>
+</html>

@@ -25,8 +25,20 @@
 
   <div class="page-wrapper wide">
 
+    <!-- Leituras (só aparecem se o usuário participa de algum grupo) -->
+    <div id="secao-lendo" hidden>
+      <p class="section-title">Lendo agora</p>
+      <div id="lista-lendo" class="cards-grid"></div>
+      <p id="sem-lendo" class="text-muted" hidden>Nenhuma leitura em andamento nos seus grupos. O admin de cada grupo pode agendar uma na página do grupo.</p>
+    </div>
+
+    <div id="secao-proximas" hidden>
+      <p class="section-title mt-3">Próximas leituras</p>
+      <div id="lista-proximas" class="cards-grid"></div>
+    </div>
+
     <!-- Meus grupos -->
-    <div class="section-header">
+    <div class="section-header" id="cabecalho-grupos">
       <p class="section-title">Meus grupos</p>
       <button class="btn btn-outline" id="btnNovoGrupo" onclick="mostrarFormGrupo(true)">+ Criar grupo</button>
     </div>
@@ -72,14 +84,61 @@
   <script src="api.js"></script>
   <script src="auth.js"></script>
   <script src="grupos.js"></script>
+  <script src="leituras.js"></script>
   <script>
     checkAuth().then(user => {
       if (user) {
         document.getElementById('userName').textContent = user.nome;
-        carregarMeusGrupos();
+        atualizarInicio();
         carregarPerfil(user.id);
       }
     });
+
+    // Grupos primeiro: as leituras só aparecem para quem participa de algum grupo
+    async function atualizarInicio() {
+      const totalGrupos = await carregarMeusGrupos();
+      await carregarMinhasLeituras(totalGrupos);
+    }
+
+    // ─── Leituras ──────────────────────────────────────────────
+
+    async function carregarMinhasLeituras(totalGrupos) {
+      const secaoLendo = document.getElementById("secao-lendo");
+      const secaoProximas = document.getElementById("secao-proximas");
+
+      if (!totalGrupos) {
+        secaoLendo.hidden = true;
+        secaoProximas.hidden = true;
+        document.getElementById("cabecalho-grupos").classList.remove("mt-3");
+        return;
+      }
+      document.getElementById("cabecalho-grupos").classList.add("mt-3");
+
+      try {
+        const response = await apiFetch("/api/Leitura/minhas");
+        if (!response.ok) throw new Error(await lerErro(response));
+        const leituras = await response.json();
+
+        const lendo = leituras.filter(l => l.status === "EmAndamento");
+        const proximas = leituras.filter(l => l.status === "Proxima");
+
+        const listaLendo = document.getElementById("lista-lendo");
+        listaLendo.innerHTML = "";
+        lendo.forEach(l => listaLendo.appendChild(criarCardLeitura(l, { mostrarGrupo: true })));
+        document.getElementById("sem-lendo").hidden = lendo.length > 0;
+        secaoLendo.hidden = false;
+
+        const listaProximas = document.getElementById("lista-proximas");
+        listaProximas.innerHTML = "";
+        proximas.forEach(l => listaProximas.appendChild(criarCardLeitura(l, { mostrarGrupo: true })));
+        secaoProximas.hidden = proximas.length === 0;
+      } catch (err) {
+        const sem = document.getElementById("sem-lendo");
+        sem.textContent = `Erro ao carregar leituras: ${err.message}`;
+        sem.hidden = false;
+        secaoLendo.hidden = false;
+      }
+    }
 
     // ─── Meus grupos ───────────────────────────────────────────
 
@@ -95,11 +154,12 @@
         if (!grupos.length) {
           container.className = "";
           container.appendChild(criarEstadoVazio());
-          return;
+          return 0;
         }
 
         container.className = "cards-grid";
         grupos.forEach(g => container.appendChild(criarCardGrupo(g, acoesMeuGrupo)));
+        return grupos.length;
       } catch (err) {
         container.innerHTML = "";
         const erro = document.createElement("p");
@@ -120,7 +180,7 @@
           erro = "Não foi possível conectar à API. Ela está rodando?";
         }
         if (erro) alert(erro);
-        carregarMeusGrupos();
+        atualizarInicio();
       })];
     }
 
@@ -182,7 +242,7 @@
           document.getElementById("grupoPrivado").checked = false;
           msgEl.className = "msg";
           mostrarFormGrupo(false);
-          carregarMeusGrupos();
+          atualizarInicio();
         } else {
           msgEl.textContent = `Erro ao criar grupo: ${await lerErro(response)}`;
           msgEl.className = "msg error";

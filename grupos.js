@@ -6,7 +6,11 @@ function criarCardGrupo(grupo, acoes) {
     card.className = "card";
 
     const titulo = document.createElement("h2");
-    titulo.textContent = grupo.nome;
+    const link = document.createElement("a");
+    link.className = "link-titulo";
+    link.href = `grupo.html?id=${grupo.id}`;
+    link.textContent = grupo.nome;
+    titulo.appendChild(link);
     if (grupo.privado) titulo.appendChild(criarBadge("Privado"));
     if (grupo.meuPapel === "Admin") titulo.appendChild(criarBadge("Admin", true));
     card.appendChild(titulo);
