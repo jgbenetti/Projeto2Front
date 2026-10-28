@@ -3,7 +3,7 @@ const API_BASE_URL = "http://localhost:5249";
 
 // fetch para a API: completa a URL e envia o token, se houver
 async function apiFetch(caminho, opcoes = {}) {
-    const token = sessionStorage.getItem('token');
+    const token = localStorage.getItem('token');
     const headers = { ...(opcoes.headers || {}) };
 
     if (token) {

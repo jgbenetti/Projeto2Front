@@ -1,7 +1,7 @@
 // Precisa do api.js carregado antes
 
 async function checkAuth() {
-    const token = sessionStorage.getItem('token');
+    const token = localStorage.getItem('token');
 
     if (!token) {
         window.location.href = 'login.html';
@@ -12,7 +12,7 @@ async function checkAuth() {
         const res = await apiFetch('/api/Login/me');  // apiFetch já envia o token no header
 
         if (!res.ok) {
-            sessionStorage.removeItem('token');
+            localStorage.removeItem('token');
             window.location.href = 'login.html';
             return null;
         }
@@ -27,6 +27,22 @@ async function checkAuth() {
 }
 
 async function logout() {
-    sessionStorage.removeItem('token');  // ✅ clear token
+    localStorage.removeItem('token');  // ✅ clear token
     window.location.href = 'login.html';
+}
+
+// Para as páginas de login e cadastro: se já existe um token válido, vai direto para o dashboard
+async function redirecionarSeLogado() {
+    if (!localStorage.getItem('token')) return;
+
+    try {
+        const res = await apiFetch('/api/Login/me');
+        if (res.ok) {
+            window.location.href = 'dashboard.html';
+        } else {
+            localStorage.removeItem('token');  // token vencido ou inválido
+        }
+    } catch {
+        // API fora do ar: fica na página de login
+    }
 }

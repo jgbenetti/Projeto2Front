@@ -3,6 +3,9 @@
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* O atributo hidden sempre esconde, mesmo em elementos com display definido (ex.: .btn) */
+[hidden] { display: none !important; }
+
 :root {
   --bg:       #f7f6f3;
   --surface:  #ffffff;
@@ -98,7 +101,9 @@ label {
 
 input[type="text"],
 input[type="email"],
-input[type="password"] {
+input[type="password"],
+input[type="search"],
+textarea {
   width: 100%;
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border);
@@ -111,7 +116,10 @@ input[type="password"] {
   transition: border-color 0.15s;
 }
 
-input:focus {
+textarea { resize: vertical; min-height: 5rem; }
+
+input:focus,
+textarea:focus {
   border-color: var(--accent);
 }
 
@@ -229,8 +237,11 @@ input:focus {
 /* ─── Dashboard grid ─────────────────────────────────────────── */
 .cards-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 1rem;
 }
+.cards-grid .card { margin-bottom: 0; display: flex; flex-direction: column; }
+.cards-grid .card .card-actions { margin-top: auto; }
 
 /* ─── Divider ────────────────────────────────────────────────── */
 .divider {
@@ -248,3 +259,52 @@ input:focus {
 .flex { display: flex; align-items: center; }
 .gap-1 { gap: 0.5rem; }
 .justify-between { justify-content: space-between; }
+
+/* ─── Navbar links ───────────────────────────────────────────── */
+.navbar-left { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.navbar-links { display: flex; gap: 1rem; font-size: 0.875rem; }
+.navbar-links a { color: var(--muted); text-decoration: none; }
+.navbar-links a:hover,
+.navbar-links a.active { color: var(--text); }
+
+/* ─── Checkbox ───────────────────────────────────────────────── */
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+/* ─── Badge ──────────────────────────────────────────────────── */
+.badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+.badge-accent { border-color: var(--accent); color: var(--accent); }
+
+/* ─── Card actions / empty state ─────────────────────────────── */
+.card-actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+
+.empty-state {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.empty-state h2 { margin-bottom: 0.5rem; }
+.empty-state .card-actions { justify-content: center; }
+
+.section-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 1rem; }
+.section-header .section-title { flex: 1; margin-bottom: 0; }

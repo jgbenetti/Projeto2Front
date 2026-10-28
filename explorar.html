@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Explorar grupos · Clube do Livro</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-left">
+      <a class="navbar-brand" href="dashboard.html">Clube do Livro</a>
+      <div class="navbar-links">
+        <a href="dashboard.html">Início</a>
+        <a href="explorar.html" class="active">Explorar grupos</a>
+      </div>
+    </div>
+    <div class="navbar-user">
+      <span>Olá, <strong id="userName"></strong></span>
+      <button class="btn btn-ghost" onclick="logout()">Sair</button>
+    </div>
+  </nav>
+
+  <div class="page-wrapper wide">
+
+    <p class="section-title">Explorar grupos</p>
+
+    <div class="form-group">
+      <input type="search" id="busca" placeholder="Buscar grupo pelo nome..."/>
+    </div>
+
+    <p id="exploreMsg" class="msg"></p>
+
+    <div id="grupos-container" class="cards-grid">
+      <p class="text-muted">Carregando...</p>
+    </div>
+
+  </div>
+
+  <script src="api.js"></script>
+  <script src="auth.js"></script>
+  <script src="grupos.js"></script>
+  <script>
+    checkAuth().then(user => {
+      if (user) {
+        document.getElementById('userName').textContent = user.nome;
+        carregarGrupos();
+      }
+    });
+
+    // Busca enquanto digita, esperando 300 ms após a última tecla
+    let timerBusca = null;
+    document.getElementById("busca").addEventListener("input", () => {
+      clearTimeout(timerBusca);
+      timerBusca = setTimeout(carregarGrupos, 300);
+    });
+
+    async function carregarGrupos() {
+      const container = document.getElementById("grupos-container");
+      const busca = document.getElementById("busca").value.trim();
+      const url = busca ? `/api/Grupo?busca=${encodeURIComponent(busca)}` : "/api/Grupo";
+
+      try {
+        const response = await apiFetch(url);
+        if (!response.ok) throw new Error(await lerErro(response));
+        const grupos = await response.json();
+
+        container.innerHTML = "";
+
+        if (!grupos.length) {
+          const vazio = document.createElement("p");
+          vazio.className = "text-muted";
+          vazio.textContent = busca
+            ? `Nenhum grupo encontrado para "${busca}".`
+            : "Ainda não existe nenhum grupo público. Que tal criar o primeiro na página Início?";
+          container.appendChild(vazio);
+          return;
+        }
+
+        grupos.forEach(g => container.appendChild(criarCardGrupo(g, acoesExplorar)));
+      } catch (err) {
+        container.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted";
+        erro.textContent = `Erro ao carregar grupos: ${err.message}`;
+        container.appendChild(erro);
+      }
+    }
+
+    // Botões de cada card: entrar, ou sair se já for membro (admin já tem o selo no título)
+    function acoesExplorar(grupo) {
+      if (grupo.meuPapel === "Admin") return [];
+      if (grupo.meuPapel) {
+        return [
+          criarBadge("Você participa", true),
+          criarBotao("Sair", "btn-ghost", () => executar(sairDoGrupo(grupo.id)))
+        ];
+      }
+      return [criarBotao("Entrar no grupo", "btn-primary", () => executar(entrarNoGrupo(grupo.id)))];
+    }
+
+    // Roda entrar/sair, mostra erro se houver e atualiza a lista
+    async function executar(acao) {
+      const msgEl = document.getElementById("exploreMsg");
+      let erro;
+      try {
+        erro = await acao;
+      } catch {
+        erro = "Não foi possível conectar à API. Ela está rodando?";
+      }
+      if (erro) {
+        msgEl.textContent = erro;
+        msgEl.className = "msg error";
+      } else {
+        msgEl.className = "msg";
+      }
+      carregarGrupos();
+    }
+  </script>
+</body>
+</html>

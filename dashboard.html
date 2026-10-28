@@ -7,67 +7,217 @@
   <link rel="stylesheet" href="style.css"/>
 </head>
 <body>
- 
+
   <!-- Navbar -->
   <nav class="navbar">
-    <span class="navbar-brand">Clube do Livro</span>
+    <div class="navbar-left">
+      <a class="navbar-brand" href="dashboard.html">Clube do Livro</a>
+      <div class="navbar-links">
+        <a href="dashboard.html" class="active">Início</a>
+        <a href="explorar.html">Explorar grupos</a>
+      </div>
+    </div>
     <div class="navbar-user">
       <span>Olá, <strong id="userName"></strong></span>
       <button class="btn btn-ghost" onclick="logout()">Sair</button>
     </div>
   </nav>
- 
+
   <div class="page-wrapper wide">
- 
+
+    <!-- Meus grupos -->
+    <div class="section-header">
+      <p class="section-title">Meus grupos</p>
+      <button class="btn btn-outline" id="btnNovoGrupo" onclick="mostrarFormGrupo(true)">+ Criar grupo</button>
+    </div>
+
+    <!-- Formulário de novo grupo (escondido até clicar em "Criar grupo") -->
+    <div class="card" id="formGrupo" hidden>
+      <h2>Novo grupo</h2>
+      <div class="form-group">
+        <label for="grupoNome">Nome</label>
+        <input type="text" id="grupoNome" maxlength="100" placeholder="ex.: Leitores de Ficção Científica"/>
+      </div>
+      <div class="form-group">
+        <label for="grupoDescricao">Descrição</label>
+        <textarea id="grupoDescricao" maxlength="1000" placeholder="Sobre o que o grupo vai ler e discutir?"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-row">
+          <input type="checkbox" id="grupoPrivado"/>
+          Grupo privado (não aparece em "Explorar grupos")
+        </label>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-primary" onclick="CriarGrupo()">Criar grupo</button>
+        <button class="btn btn-ghost" onclick="mostrarFormGrupo(false)">Cancelar</button>
+      </div>
+      <p id="grupoMsg" class="msg"></p>
+    </div>
+
+    <div id="grupos-container" class="cards-grid">
+      <p class="text-muted">Carregando...</p>
+    </div>
+
+    <hr class="divider"/>
+
     <!-- Perfil -->
     <p class="section-title">Meu perfil</p>
     <div class="card" id="perfil">
       <p class="text-muted">Carregando...</p>
     </div>
- 
-    <hr class="divider"/>
- 
-    <!-- Grupos (ainda não existe endpoint na API) -->
-    <p class="section-title">Meus grupos</p>
-    <div id="grupos-container" class="cards-grid">
-      <p class="text-muted">Em breve: aqui vão aparecer os grupos de leitura dos quais você participa.</p>
-    </div>
- 
+
   </div>
- 
+
   <script src="api.js"></script>
   <script src="auth.js"></script>
+  <script src="grupos.js"></script>
   <script>
     checkAuth().then(user => {
       if (user) {
         document.getElementById('userName').textContent = user.nome;
+        carregarMeusGrupos();
         carregarPerfil(user.id);
       }
     });
- 
+
+    // ─── Meus grupos ───────────────────────────────────────────
+
+    async function carregarMeusGrupos() {
+      const container = document.getElementById("grupos-container");
+      try {
+        const response = await apiFetch("/api/Grupo/meus");
+        if (!response.ok) throw new Error(await lerErro(response));
+        const grupos = await response.json();
+
+        container.innerHTML = "";
+
+        if (!grupos.length) {
+          container.className = "";
+          container.appendChild(criarEstadoVazio());
+          return;
+        }
+
+        container.className = "cards-grid";
+        grupos.forEach(g => container.appendChild(criarCardGrupo(g, acoesMeuGrupo)));
+      } catch (err) {
+        container.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted";
+        erro.textContent = `Erro ao carregar grupos: ${err.message}`;
+        container.appendChild(erro);
+      }
+    }
+
+    // Botões de cada card em "Meus grupos"
+    function acoesMeuGrupo(grupo) {
+      if (grupo.meuPapel === "Admin") return [];
+      return [criarBotao("Sair do grupo", "btn-danger", async () => {
+        let erro;
+        try {
+          erro = await sairDoGrupo(grupo.id);
+        } catch {
+          erro = "Não foi possível conectar à API. Ela está rodando?";
+        }
+        if (erro) alert(erro);
+        carregarMeusGrupos();
+      })];
+    }
+
+    // Mostrado quando o usuário ainda não participa de nenhum grupo
+    function criarEstadoVazio() {
+      const div = document.createElement("div");
+      div.className = "empty-state";
+
+      const titulo = document.createElement("h2");
+      titulo.textContent = "Bem-vindo(a) ao Clube do Livro!";
+      div.appendChild(titulo);
+
+      const texto = document.createElement("p");
+      texto.textContent = "Você ainda não participa de nenhum grupo. Encontre um grupo para ler junto ou crie o seu.";
+      div.appendChild(texto);
+
+      const acoes = document.createElement("div");
+      acoes.className = "card-actions";
+      const explorar = document.createElement("a");
+      explorar.className = "btn btn-primary";
+      explorar.href = "explorar.html";
+      explorar.textContent = "Explorar grupos";
+      acoes.appendChild(explorar);
+      acoes.appendChild(criarBotao("Criar meu grupo", "btn-outline", () => mostrarFormGrupo(true)));
+      div.appendChild(acoes);
+
+      return div;
+    }
+
+    // ─── Criar grupo ───────────────────────────────────────────
+
+    function mostrarFormGrupo(mostrar) {
+      document.getElementById("formGrupo").hidden = !mostrar;
+      document.getElementById("btnNovoGrupo").hidden = mostrar;
+      if (mostrar) document.getElementById("grupoNome").focus();
+    }
+
+    async function CriarGrupo() {
+      const msgEl = document.getElementById("grupoMsg");
+      const nome = document.getElementById("grupoNome").value.trim();
+      const descricao = document.getElementById("grupoDescricao").value.trim();
+      const privado = document.getElementById("grupoPrivado").checked;
+
+      if (!nome) {
+        msgEl.textContent = "Dê um nome ao grupo!";
+        msgEl.className = "msg error";
+        return;
+      }
+
+      try {
+        const response = await apiFetch("/api/Grupo", {
+          method: "POST",
+          body: JSON.stringify({ nome, descricao, privado })
+        });
+
+        if (response.ok) {
+          document.getElementById("grupoNome").value = "";
+          document.getElementById("grupoDescricao").value = "";
+          document.getElementById("grupoPrivado").checked = false;
+          msgEl.className = "msg";
+          mostrarFormGrupo(false);
+          carregarMeusGrupos();
+        } else {
+          msgEl.textContent = `Erro ao criar grupo: ${await lerErro(response)}`;
+          msgEl.className = "msg error";
+        }
+      } catch (error) {
+        msgEl.textContent = "Não foi possível conectar à API. Ela está rodando?";
+        msgEl.className = "msg error";
+      }
+    }
+
+    // ─── Perfil ────────────────────────────────────────────────
+
     async function carregarPerfil(id) {
       const card = document.getElementById("perfil");
       try {
         const response = await apiFetch(`/api/Usuario/${id}`);
         if (!response.ok) throw new Error(await lerErro(response));
         const u = await response.json();
- 
+
         card.innerHTML = "";
- 
+
         const nome = document.createElement("h2");
         nome.textContent = u.nome;
         card.appendChild(nome);
- 
+
         const meta = document.createElement("p");
         meta.className = "card-meta";
         meta.textContent = `@${u.nomeUsuario} · membro desde ${new Date(u.dataCadastro).toLocaleDateString("pt-BR")}`;
         card.appendChild(meta);
- 
+
         const bio = document.createElement("p");
         bio.className = u.bio ? "" : "text-muted";
         bio.textContent = u.bio || "Você ainda não escreveu uma bio.";
         card.appendChild(bio);
- 
+
         if (u.generosFavoritos) {
           const generos = document.createElement("p");
           generos.className = "text-muted text-small mt-1";
