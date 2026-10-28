@@ -37,6 +37,11 @@
       <div id="lista-proximas" class="cards-grid"></div>
     </div>
 
+    <div id="secao-atividade" hidden>
+      <p class="section-title mt-3">Atividade recente</p>
+      <div id="lista-atividade" class="card lista-atividade"></div>
+    </div>
+
     <!-- Meus grupos -->
     <div class="section-header" id="cabecalho-grupos">
       <p class="section-title">Meus grupos</p>
@@ -85,6 +90,7 @@
   <script src="auth.js"></script>
   <script src="grupos.js"></script>
   <script src="leituras.js"></script>
+  <script src="discussao.js"></script>
   <script>
     checkAuth().then(user => {
       if (user) {
@@ -98,6 +104,42 @@
     async function atualizarInicio() {
       const totalGrupos = await carregarMeusGrupos();
       await carregarMinhasLeituras(totalGrupos);
+      await carregarAtividade(totalGrupos);
+    }
+
+    // ─── Atividade recente ─────────────────────────────────────
+
+    async function carregarAtividade(totalGrupos) {
+      const secao = document.getElementById("secao-atividade");
+      const lista = document.getElementById("lista-atividade");
+      if (!totalGrupos) {
+        secao.hidden = true;
+        return;
+      }
+
+      try {
+        const response = await apiFetch("/api/Atividade?limite=8");
+        if (!response.ok) throw new Error(await lerErro(response));
+        const itens = await response.json();
+
+        lista.innerHTML = "";
+        if (!itens.length) {
+          const vazio = document.createElement("p");
+          vazio.className = "text-muted";
+          vazio.textContent = "Nenhuma conversa ainda. Abra a discussão de uma leitura e crie o primeiro tópico!";
+          lista.appendChild(vazio);
+        } else {
+          itens.forEach(a => lista.appendChild(criarItemAtividade(a)));
+        }
+        secao.hidden = false;
+      } catch (err) {
+        lista.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted";
+        erro.textContent = `Erro ao carregar atividade: ${err.message}`;
+        lista.appendChild(erro);
+        secao.hidden = false;
+      }
     }
 
     // ─── Leituras ──────────────────────────────────────────────

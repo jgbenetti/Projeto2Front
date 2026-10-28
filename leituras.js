@@ -85,12 +85,20 @@ function criarCardLeitura(leitura, opcoes = {}) {
         info.appendChild(criarBadge("Encerrada"));
     }
 
-    if (opcoes.acoes) {
-        const rodape = document.createElement("div");
-        rodape.className = "card-actions mt-1";
-        opcoes.acoes(leitura).forEach(el => rodape.appendChild(el));
-        info.appendChild(rodape);
+    // Link para a discussão (a não ser na própria página da leitura) + botões extras
+    const rodape = document.createElement("div");
+    rodape.className = "card-actions mt-1";
+    if (!opcoes.semDiscussao) {
+        const discussao = document.createElement("a");
+        discussao.className = "btn btn-outline";
+        discussao.href = `leitura.html?id=${leitura.id}`;
+        discussao.textContent = leitura.totalTopicos ? `Discussão (${leitura.totalTopicos})` : "Discussão";
+        rodape.appendChild(discussao);
     }
+    if (opcoes.acoes) {
+        opcoes.acoes(leitura).forEach(el => rodape.appendChild(el));
+    }
+    if (rodape.children.length) info.appendChild(rodape);
 
     card.appendChild(info);
     return card;

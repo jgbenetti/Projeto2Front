@@ -225,7 +225,10 @@
     function acoesLeitura(leitura) {
       if (grupo.meuPapel !== "Admin" || leitura.status === "Encerrada") return [];
       return [criarBotao("Cancelar leitura", "btn-danger", async () => {
-        if (!confirm(`Cancelar a leitura de "${leitura.livroTitulo}"?`)) return;
+        const aviso = leitura.totalTopicos
+          ? `Cancelar a leitura de "${leitura.livroTitulo}"? Os ${leitura.totalTopicos} tópico(s) da discussão também serão apagados.`
+          : `Cancelar a leitura de "${leitura.livroTitulo}"?`;
+        if (!confirm(aviso)) return;
         try {
           const response = await apiFetch(`/api/Leitura/${leitura.id}`, { method: "DELETE" });
           if (!response.ok) alert(await lerErro(response));

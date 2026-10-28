@@ -391,3 +391,73 @@ textarea:focus {
   color: var(--text);
   margin: 1.25rem 0 0.75rem;
 }
+
+/* ─── Trilha (Grupo › Livro › Tópico) ────────────────────────── */
+.trilha { font-size: 0.82rem; color: var(--muted); margin-bottom: 1.25rem; }
+.trilha a { color: var(--accent); text-decoration: none; }
+.trilha a:hover { text-decoration: underline; }
+
+/* ─── Lista de tópicos ───────────────────────────────────────── */
+.topico-linha {
+  display: block;
+  padding: 1rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 0.5rem;
+  text-decoration: none;
+  color: inherit;
+  transition: border-color 0.15s;
+}
+.topico-linha:hover { border-color: var(--accent); }
+.topico-titulo { font-family: var(--serif); font-size: 1.1rem; color: var(--text); margin-bottom: 0.25rem; }
+.topico-linha .card-meta { margin-bottom: 0; }
+
+/* ─── Postagens ──────────────────────────────────────────────── */
+.postagem { padding: 1.1rem 1.25rem; margin-bottom: 0.75rem; transition: border-color 0.3s; }
+.postagem-inicial { border-left: 3px solid var(--accent); }
+.postagem.destaque { border-color: var(--accent); }
+.postagem-cabecalho { font-size: 0.85rem; margin-bottom: 0.5rem; }
+.postagem-texto {
+  white-space: pre-wrap;           /* mantém as quebras de linha do texto */
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+.texto-perigo { color: var(--danger); }
+.texto-perigo:hover { color: var(--danger); text-decoration: underline; }
+
+/* ─── Spoiler ────────────────────────────────────────────────── */
+.spoiler { position: relative; min-height: 3.25rem; display: flex; align-items: center; }
+.spoiler .postagem-texto { flex: 1; }
+.spoiler-oculto { filter: blur(6px); user-select: none; pointer-events: none; min-height: 2.5rem; }
+.spoiler-botao {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+}
+
+/* ─── Aviso para visitantes ──────────────────────────────────── */
+.msg.aviso { display: block; background: #eef1f7; color: var(--text); }
+.msg.aviso a { color: var(--accent); }
+
+/* ─── Atividade recente ──────────────────────────────────────── */
+.lista-atividade { padding: 0.5rem 0; }
+.lista-atividade > p { padding: 0.75rem 1.5rem; margin: 0; }
+.atividade-item {
+  display: block;
+  padding: 0.75rem 1.5rem;
+  text-decoration: none;
+  color: inherit;
+  border-bottom: 1px solid var(--border);
+}
+.atividade-item:last-child { border-bottom: none; }
+.atividade-item:hover { background: #faf9f6; }
+.atividade-linha { font-size: 0.9rem; color: var(--text); }
+.atividade-linha strong { font-weight: 600; }
+.atividade-meta { margin: 0.15rem 0 0.25rem; }
+.atividade-trecho { font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
