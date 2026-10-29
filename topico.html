@@ -18,7 +18,7 @@
       </div>
     </div>
     <div class="navbar-user">
-      <span>Olá, <strong id="userName"></strong></span>
+      <span>Olá, <a id="userName" class="link-perfil" href="perfil.html"></a></span>
       <button class="btn btn-ghost" onclick="logout()">Sair</button>
     </div>
   </nav>
@@ -57,6 +57,7 @@
   <script src="api.js"></script>
   <script src="auth.js"></script>
   <script src="discussao.js"></script>
+  <script src="usuarios.js"></script>
   <script>
     const topicoId = new URLSearchParams(window.location.search).get("id");
     let topico = null;
@@ -161,7 +162,7 @@
       const cabecalho = document.createElement("div");
       cabecalho.className = "postagem-cabecalho";
       const nome = document.createElement("strong");
-      nome.textContent = p.autorNome;
+      nome.appendChild(criarLinkPerfil(p.autorId, p.autorNome, p.autorAtivo));
       const usuario = document.createElement("span");
       usuario.className = "text-muted";
       usuario.textContent = p.autorAtivo ? ` @${p.autorNomeUsuario}` : ` @${p.autorNomeUsuario} (conta desativada)`;
@@ -174,7 +175,9 @@
         editado.title = `Editado em ${dataHoraCompleta(p.dataEdicao)}`;
         tempo.appendChild(editado);
       }
-      cabecalho.append(nome, usuario, tempo);
+      const autor = document.createElement("span");
+      autor.append(nome, usuario, tempo);
+      cabecalho.append(criarAvatar(p.autorNome, p.autorFotoUrl, "m"), autor);
       card.appendChild(cabecalho);
 
       card.appendChild(criarConteudo(p.conteudo, p.spoiler));

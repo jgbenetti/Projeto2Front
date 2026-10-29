@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Perfil · Clube do Livro</title>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="navbar-left">
+      <a class="navbar-brand" href="dashboard.html">Clube do Livro</a>
+      <div class="navbar-links">
+        <a href="dashboard.html">Início</a>
+        <a href="explorar.html">Explorar grupos</a>
+      </div>
+    </div>
+    <div class="navbar-user">
+      <span>Olá, <a id="userName" class="link-perfil" href="perfil.html"></a></span>
+      <button class="btn btn-ghost" onclick="logout()">Sair</button>
+    </div>
+  </nav>
+
+  <div class="page-wrapper">
+
+    <!-- Cabeçalho do perfil -->
+    <div class="card" id="perfil-header">
+      <p class="text-muted">Carregando...</p>
+    </div>
+
+    <!-- Editar perfil (só no próprio perfil) -->
+    <div class="card" id="formPerfil" hidden>
+      <h2>Editar perfil</h2>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="campoNome">Nome</label>
+          <input type="text" id="campoNome" maxlength="100"/>
+        </div>
+        <div class="form-group">
+          <label for="campoUsuario">Nome de usuário</label>
+          <input type="text" id="campoUsuario" maxlength="30" placeholder="letras, números, _ ou ponto"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="campoFoto">URL da foto (opcional)</label>
+        <div class="foto-linha">
+          <span id="previaFoto"></span>
+          <input type="url" id="campoFoto" maxlength="500" placeholder="https://..."/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="campoBio">Bio <span class="contador" id="contadorBio"></span></label>
+        <textarea id="campoBio" maxlength="500" rows="3" placeholder="Conte um pouco sobre você e o que gosta de ler"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="campoGeneros">Gêneros favoritos</label>
+        <input type="text" id="campoGeneros" maxlength="200" placeholder="Separe por vírgulas. Ex.: Ficção científica, Fantasia"/>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-primary" onclick="SalvarPerfil()">Salvar</button>
+        <button class="btn btn-ghost" onclick="mostrarFormPerfil(false)">Cancelar</button>
+      </div>
+      <p id="perfilMsg" class="msg"></p>
+    </div>
+
+    <!-- Grupos -->
+    <div id="secao-grupos" hidden>
+      <p class="section-title mt-3">Grupos</p>
+      <div id="lista-grupos" class="card lista-pessoas"></div>
+    </div>
+
+    <!-- Conta (só no próprio perfil) -->
+    <div id="secao-conta" hidden>
+      <p class="section-title mt-3">Conta</p>
+      <div class="card">
+        <p class="card-meta">Email</p>
+        <p id="emailConta" class="texto-forte"></p>
+
+        <button class="btn btn-outline" id="btnSenha" onclick="mostrarFormSenha(true)">Alterar senha</button>
+        <div id="formSenha" hidden>
+          <div class="form-group">
+            <label for="senhaAtual">Senha atual</label>
+            <input type="password" id="senhaAtual" autocomplete="current-password"/>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="novaSenha">Nova senha</label>
+              <input type="password" id="novaSenha" autocomplete="new-password" placeholder="Mínimo de 8 caracteres"/>
+            </div>
+            <div class="form-group">
+              <label for="confirmarSenha">Confirmar nova senha</label>
+              <input type="password" id="confirmarSenha" autocomplete="new-password"/>
+            </div>
+          </div>
+          <div class="card-actions">
+            <button class="btn btn-primary" onclick="AlterarSenha()">Salvar nova senha</button>
+            <button class="btn btn-ghost" onclick="mostrarFormSenha(false)">Cancelar</button>
+          </div>
+        </div>
+        <p id="senhaMsg" class="msg"></p>
+      </div>
+
+      <p class="section-title mt-3">Zona de perigo</p>
+      <div class="card zona-perigo">
+        <p>Excluir sua conta faz você sair de todos os grupos. Se você escreveu no fórum ou criou grupos,
+           a conta é desativada e suas mensagens continuam visíveis com o aviso "conta desativada".</p>
+        <button class="btn btn-danger" onclick="ExcluirConta()">Excluir minha conta</button>
+        <p id="excluirMsg" class="msg"></p>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="api.js"></script>
+  <script src="auth.js"></script>
+  <script src="grupos.js"></script>
+  <script src="usuarios.js"></script>
+  <script>
+    let eu = null;        // usuário logado (de /me)
+    let perfil = null;    // perfil sendo exibido
+    let ehEu = false;
+
+    checkAuth().then(user => {
+      if (user) {
+        eu = user;
+        document.getElementById('userName').textContent = user.nome;
+        const id = new URLSearchParams(window.location.search).get("id") || user.id;
+        ehEu = String(id) === String(user.id);
+        carregarPerfil(id);
+      }
+    });
+
+    // ─── Perfil ────────────────────────────────────────────────
+
+    async function carregarPerfil(id) {
+      const header = document.getElementById("perfil-header");
+      try {
+        const response = await apiFetch(`/api/Usuario/${id}`);
+        if (response.status === 404) throw new Error("Usuário não encontrado (ou a conta foi desativada).");
+        if (!response.ok) throw new Error(await lerErro(response));
+        perfil = await response.json();
+
+        document.title = `${perfil.nome} · Clube do Livro`;
+        header.innerHTML = "";
+        header.appendChild(criarCabecalho(perfil));
+
+        carregarGrupos(id);
+        if (ehEu) {
+          document.getElementById("secao-conta").hidden = false;
+          document.getElementById("emailConta").textContent = eu.email;
+        }
+      } catch (err) {
+        header.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted";
+        erro.textContent = err.message;
+        header.appendChild(erro);
+      }
+    }
+
+    function criarCabecalho(u) {
+      const div = document.createElement("div");
+      div.className = "perfil-topo";
+
+      div.appendChild(criarAvatar(u.nome, u.fotoPerfilUrl, "g"));
+
+      const info = document.createElement("div");
+      info.className = "perfil-info";
+
+      const nome = document.createElement("h1");
+      nome.textContent = u.nome;
+      info.appendChild(nome);
+
+      const meta = document.createElement("p");
+      meta.className = "card-meta";
+      meta.textContent = `@${u.nomeUsuario} · membro desde ${new Date(u.dataCadastro).toLocaleDateString("pt-BR")}`;
+      info.appendChild(meta);
+
+      const bio = document.createElement("p");
+      bio.className = u.bio ? "perfil-bio" : "text-muted";
+      bio.textContent = u.bio || (ehEu ? "Você ainda não escreveu uma bio." : "Sem bio.");
+      info.appendChild(bio);
+
+      const generos = (u.generosFavoritos || "").split(",").map(g => g.trim()).filter(Boolean);
+      if (generos.length) {
+        const chips = document.createElement("div");
+        chips.className = "chips";
+        generos.forEach(g => {
+          const chip = document.createElement("span");
+          chip.className = "chip";
+          chip.textContent = g;
+          chips.appendChild(chip);
+        });
+        info.appendChild(chips);
+      }
+
+      if (ehEu) {
+        const acoes = document.createElement("div");
+        acoes.className = "card-actions mt-2";
+        acoes.appendChild(criarBotao("Editar perfil", "btn-outline", () => mostrarFormPerfil(true)));
+        info.appendChild(acoes);
+      }
+
+      div.appendChild(info);
+      return div;
+    }
+
+    // ─── Grupos ────────────────────────────────────────────────
+
+    async function carregarGrupos(id) {
+      const secao = document.getElementById("secao-grupos");
+      const lista = document.getElementById("lista-grupos");
+      try {
+        const response = await apiFetch(`/api/Usuario/${id}/grupos`);
+        if (!response.ok) throw new Error(await lerErro(response));
+        const grupos = await response.json();
+
+        lista.innerHTML = "";
+        if (!grupos.length) {
+          const vazio = document.createElement("p");
+          vazio.className = "text-muted pessoa-item";
+          vazio.textContent = ehEu
+            ? "Você ainda não participa de nenhum grupo."
+            : "Não participa de nenhum grupo público.";
+          lista.appendChild(vazio);
+        }
+        grupos.forEach(g => {
+          const item = document.createElement("a");
+          item.className = "pessoa-item item-link";
+          item.href = `grupo.html?id=${g.id}`;
+          const nome = document.createElement("span");
+          nome.className = "pessoa-nome";
+          nome.textContent = g.nome;
+          if (g.privado) nome.appendChild(criarBadge("Privado"));
+          if (g.papel === "Admin") nome.appendChild(criarBadge("Admin", true));
+          if (g.papel === "Moderador") nome.appendChild(criarBadge("Moderador", true));
+          item.appendChild(nome);
+          lista.appendChild(item);
+        });
+        secao.hidden = false;
+      } catch (err) {
+        lista.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted pessoa-item";
+        erro.textContent = `Erro ao carregar grupos: ${err.message}`;
+        lista.appendChild(erro);
+        secao.hidden = false;
+      }
+    }
+
+    // ─── Editar perfil ─────────────────────────────────────────
+
+    function mostrarFormPerfil(mostrar) {
+      document.getElementById("formPerfil").hidden = !mostrar;
+      document.getElementById("perfil-header").hidden = mostrar;
+      if (!mostrar) return;
+
+      document.getElementById("campoNome").value = perfil.nome;
+      document.getElementById("campoUsuario").value = perfil.nomeUsuario;
+      document.getElementById("campoFoto").value = perfil.fotoPerfilUrl || "";
+      document.getElementById("campoBio").value = perfil.bio || "";
+      document.getElementById("campoGeneros").value = perfil.generosFavoritos || "";
+      document.getElementById("perfilMsg").className = "msg";
+      atualizarPrevia();
+      atualizarContador();
+      document.getElementById("campoNome").focus();
+    }
+
+    // Prévia da foto enquanto digita a URL
+    function atualizarPrevia() {
+      const previa = document.getElementById("previaFoto");
+      const nome = document.getElementById("campoNome").value || perfil.nome;
+      previa.innerHTML = "";
+      previa.appendChild(criarAvatar(nome, document.getElementById("campoFoto").value.trim(), "m"));
+    }
+
+    function atualizarContador() {
+      document.getElementById("contadorBio").textContent = `${document.getElementById("campoBio").value.length}/500`;
+    }
+
+    document.getElementById("campoFoto").addEventListener("input", atualizarPrevia);
+    document.getElementById("campoNome").addEventListener("input", atualizarPrevia);
+    document.getElementById("campoBio").addEventListener("input", atualizarContador);
+
+    async function SalvarPerfil() {
+      const msgEl = document.getElementById("perfilMsg");
+      const campo = id => document.getElementById(id).value.trim();
+
+      const dados = {
+        nome: campo("campoNome"),
+        nomeUsuario: campo("campoUsuario"),
+        fotoPerfilUrl: campo("campoFoto") || null,
+        bio: campo("campoBio") || null,
+        // "Ficção ,  Fantasia," → "Ficção, Fantasia"
+        generosFavoritos: campo("campoGeneros").split(",").map(g => g.trim()).filter(Boolean).join(", ") || null
+      };
+
+      if (!dados.nome || !dados.nomeUsuario) {
+        msgEl.textContent = "Nome e nome de usuário são obrigatórios.";
+        msgEl.className = "msg error";
+        return;
+      }
+
+      try {
+        const response = await apiFetch(`/api/Usuario/${perfil.id}`, { method: "PUT", body: JSON.stringify(dados) });
+        if (!response.ok) throw new Error(await lerErro(response));
+
+        perfil = await response.json();
+        document.getElementById("userName").textContent = perfil.nome;
+        document.getElementById("perfil-header").innerHTML = "";
+        document.getElementById("perfil-header").appendChild(criarCabecalho(perfil));
+        mostrarFormPerfil(false);
+      } catch (err) {
+        msgEl.textContent = err.message.includes("Failed to fetch")
+          ? "Não foi possível conectar à API. Ela está rodando?"
+          : `Erro ao salvar: ${err.message}`;
+        msgEl.className = "msg error";
+      }
+    }
+
+    // ─── Senha ─────────────────────────────────────────────────
+
+    function mostrarFormSenha(mostrar) {
+      document.getElementById("formSenha").hidden = !mostrar;
+      document.getElementById("btnSenha").hidden = mostrar;
+      ["senhaAtual", "novaSenha", "confirmarSenha"].forEach(id => document.getElementById(id).value = "");
+      if (mostrar) {
+        document.getElementById("senhaMsg").className = "msg";
+        document.getElementById("senhaAtual").focus();
+      }
+    }
+
+    async function AlterarSenha() {
+      const msgEl = document.getElementById("senhaMsg");
+      const senhaAtual = document.getElementById("senhaAtual").value;
+      const novaSenha = document.getElementById("novaSenha").value;
+      const confirmar = document.getElementById("confirmarSenha").value;
+
+      let erro = null;
+      if (!senhaAtual || !novaSenha) erro = "Preencha a senha atual e a nova senha.";
+      else if (novaSenha.length < 8) erro = "A nova senha deve ter pelo menos 8 caracteres.";
+      else if (novaSenha !== confirmar) erro = "A confirmação não bate com a nova senha.";
+      if (erro) {
+        msgEl.textContent = erro;
+        msgEl.className = "msg error";
+        return;
+      }
+
+      try {
+        const response = await apiFetch(`/api/Usuario/${perfil.id}/senha`, {
+          method: "PUT",
+          body: JSON.stringify({ senhaAtual, novaSenha })
+        });
+        if (!response.ok) throw new Error(await lerErro(response));
+
+        mostrarFormSenha(false);
+        msgEl.textContent = "Senha alterada com sucesso!";
+        msgEl.className = "msg success";
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.className = "msg error";
+      }
+    }
+
+    // ─── Excluir conta ─────────────────────────────────────────
+
+    async function ExcluirConta() {
+      if (!confirm("Tem certeza que quer excluir sua conta? Isso não pode ser desfeito.")) return;
+      const msgEl = document.getElementById("excluirMsg");
+      try {
+        const response = await apiFetch(`/api/Usuario/${perfil.id}`, { method: "DELETE" });
+        if (!response.ok) throw new Error(await lerErro(response));
+        logout();
+      } catch (err) {
+        msgEl.textContent = `Erro ao excluir conta: ${err.message}`;
+        msgEl.className = "msg error";
+      }
+    }
+  </script>
+</body>
+</html>

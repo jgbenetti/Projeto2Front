@@ -21,6 +21,7 @@
       <div class="form-group">
         <label for="userHandle">Nome de usuário</label>
         <input type="text" id="userHandle" name="userHandle" placeholder="ex.: ana_le" maxlength="30"/>
+        <p class="dica" id="dicaUsuario">De 3 a 30 caracteres: letras, números, _ ou ponto. É o seu @ no fórum.</p>
       </div>
  
       <div class="form-group">
@@ -48,6 +49,15 @@
   <script>
     redirecionarSeLogado();
 
+    // Mesma regra da API (Cadastro.cs): 3 a 30 caracteres, só letras, números, _ ou ponto
+    const REGRA_USUARIO = /^[A-Za-z0-9_.]{3,30}$/;
+
+    // A dica fica vermelha enquanto o que foi digitado não segue a regra
+    document.getElementById("userHandle").addEventListener("input", e => {
+      const valor = e.target.value.trim();
+      document.getElementById("dicaUsuario").classList.toggle("dica-erro", valor !== "" && !REGRA_USUARIO.test(valor));
+    });
+
     async function EnviarDadosUsuario() {
       const msgEl = document.getElementById("demo");
  
@@ -61,7 +71,20 @@
         msgEl.className = "msg error";
         return;
       }
- 
+
+      if (!REGRA_USUARIO.test(userHandle)) {
+        msgEl.textContent = "Nome de usuário inválido: use de 3 a 30 caracteres, só letras, números, _ ou ponto (sem espaços, acentos ou @).";
+        msgEl.className = "msg error";
+        document.getElementById("dicaUsuario").classList.add("dica-erro");
+        return;
+      }
+
+      if (userPassword.length < 8) {
+        msgEl.textContent = "A senha deve ter pelo menos 8 caracteres.";
+        msgEl.className = "msg error";
+        return;
+      }
+
       const cadastro = { nome: userName, nomeUsuario: userHandle, email: userEmail, senha: userPassword };
  
       try {

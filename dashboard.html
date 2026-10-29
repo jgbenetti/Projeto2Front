@@ -18,7 +18,7 @@
       </div>
     </div>
     <div class="navbar-user">
-      <span>Olá, <strong id="userName"></strong></span>
+      <span>Olá, <a id="userName" class="link-perfil" href="perfil.html"></a></span>
       <button class="btn btn-ghost" onclick="logout()">Sair</button>
     </div>
   </nav>
@@ -76,14 +76,6 @@
       <p class="text-muted">Carregando...</p>
     </div>
 
-    <hr class="divider"/>
-
-    <!-- Perfil -->
-    <p class="section-title">Meu perfil</p>
-    <div class="card" id="perfil">
-      <p class="text-muted">Carregando...</p>
-    </div>
-
   </div>
 
   <script src="api.js"></script>
@@ -96,7 +88,6 @@
       if (user) {
         document.getElementById('userName').textContent = user.nome;
         atualizarInicio();
-        carregarPerfil(user.id);
       }
     });
 
@@ -292,46 +283,6 @@
       } catch (error) {
         msgEl.textContent = "Não foi possível conectar à API. Ela está rodando?";
         msgEl.className = "msg error";
-      }
-    }
-
-    // ─── Perfil ────────────────────────────────────────────────
-
-    async function carregarPerfil(id) {
-      const card = document.getElementById("perfil");
-      try {
-        const response = await apiFetch(`/api/Usuario/${id}`);
-        if (!response.ok) throw new Error(await lerErro(response));
-        const u = await response.json();
-
-        card.innerHTML = "";
-
-        const nome = document.createElement("h2");
-        nome.textContent = u.nome;
-        card.appendChild(nome);
-
-        const meta = document.createElement("p");
-        meta.className = "card-meta";
-        meta.textContent = `@${u.nomeUsuario} · membro desde ${new Date(u.dataCadastro).toLocaleDateString("pt-BR")}`;
-        card.appendChild(meta);
-
-        const bio = document.createElement("p");
-        bio.className = u.bio ? "" : "text-muted";
-        bio.textContent = u.bio || "Você ainda não escreveu uma bio.";
-        card.appendChild(bio);
-
-        if (u.generosFavoritos) {
-          const generos = document.createElement("p");
-          generos.className = "text-muted text-small mt-1";
-          generos.textContent = `Gêneros favoritos: ${u.generosFavoritos}`;
-          card.appendChild(generos);
-        }
-      } catch (err) {
-        card.innerHTML = "";
-        const erro = document.createElement("p");
-        erro.className = "text-muted";
-        erro.textContent = `Erro ao carregar perfil: ${err.message}`;
-        card.appendChild(erro);
       }
     }
   </script>

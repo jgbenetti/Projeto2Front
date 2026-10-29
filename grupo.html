@@ -18,7 +18,7 @@
       </div>
     </div>
     <div class="navbar-user">
-      <span>Olá, <strong id="userName"></strong></span>
+      <span>Olá, <a id="userName" class="link-perfil" href="perfil.html"></a></span>
       <button class="btn btn-ghost" onclick="logout()">Sair</button>
     </div>
   </nav>
@@ -120,6 +120,7 @@
   <script src="grupos.js"></script>
   <script src="leituras.js"></script>
   <script src="discussao.js"></script>
+  <script src="usuarios.js"></script>
   <script>
     const grupoId = new URLSearchParams(window.location.search).get("id");
     let grupo = null;
@@ -252,7 +253,7 @@
       const nome = document.createElement("div");
       nome.className = "pessoa-nome";
       const strong = document.createElement("strong");
-      strong.textContent = s.nome;
+      strong.appendChild(criarLinkPerfil(s.usuarioId, s.nome));
       nome.append(strong, ` @${s.nomeUsuario}`);
       info.appendChild(nome);
 
@@ -267,7 +268,7 @@
         msg.textContent = `"${s.mensagem}"`;
         info.appendChild(msg);
       }
-      item.appendChild(info);
+      item.append(criarAvatar(s.nome, s.fotoPerfilUrl), info);
 
       const acoes = document.createElement("div");
       acoes.className = "card-actions";
@@ -320,7 +321,7 @@
       const nome = document.createElement("div");
       nome.className = "pessoa-nome";
       const strong = document.createElement("strong");
-      strong.textContent = m.nome;
+      strong.appendChild(criarLinkPerfil(m.usuarioId, m.nome, m.ativo));
       nome.append(strong, ` @${m.nomeUsuario}`);
       if (m.papel === "Admin") nome.appendChild(criarBadge("Admin", true));
       if (m.papel === "Moderador") nome.appendChild(criarBadge("Moderador", true));
@@ -332,7 +333,7 @@
       meta.textContent = `no grupo desde ${new Date(m.dataEntrada).toLocaleDateString("pt-BR")}`;
       info.appendChild(meta);
 
-      item.appendChild(info);
+      item.append(criarAvatar(m.nome, m.fotoPerfilUrl), info);
       return item;
     }
 
