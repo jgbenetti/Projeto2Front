@@ -31,6 +31,16 @@
     </div>
     <p id="grupoMsg" class="msg"></p>
 
+    <p id="aviso-privado" class="msg aviso" hidden>
+      🔒 Este grupo é privado. Só membros veem as leituras, as discussões e quem participa.
+    </p>
+
+    <!-- Solicitações para entrar (só o admin vê) -->
+    <div id="secao-solicitacoes" hidden>
+      <p class="section-title mt-3">Solicitações pendentes</p>
+      <div id="lista-solicitacoes" class="card lista-pessoas"></div>
+    </div>
+
     <div id="conteudo" hidden>
 
       <!-- Leituras -->
@@ -96,6 +106,12 @@
 
       <p id="sem-leituras" class="text-muted" hidden></p>
 
+      <!-- Membros -->
+      <p class="section-title mt-3">Membros</p>
+      <div id="lista-membros" class="card lista-pessoas">
+        <p class="text-muted pessoa-item">Carregando...</p>
+      </div>
+
     </div>
   </div>
 
@@ -103,6 +119,7 @@
   <script src="auth.js"></script>
   <script src="grupos.js"></script>
   <script src="leituras.js"></script>
+  <script src="discussao.js"></script>
   <script>
     const grupoId = new URLSearchParams(window.location.search).get("id");
     let grupo = null;
@@ -127,9 +144,18 @@
         header.innerHTML = "";
         header.appendChild(criarCabecalho(grupo));
 
-        document.getElementById("conteudo").hidden = false;
+        // Grupo privado: quem não é membro só vê o cabeçalho
+        const podeVerConteudo = !grupo.privado || !!grupo.meuPapel;
+        document.getElementById("conteudo").hidden = !podeVerConteudo;
+        document.getElementById("aviso-privado").hidden = podeVerConteudo;
         document.getElementById("btnAgendar").hidden = grupo.meuPapel !== "Admin";
-        carregarLeituras();
+        if (podeVerConteudo) {
+          carregarLeituras();
+          carregarMembros();
+        }
+
+        document.getElementById("secao-solicitacoes").hidden = true;
+        if (grupo.meuPapel === "Admin") carregarSolicitacoes();
       } catch (err) {
         header.innerHTML = "";
         const erro = document.createElement("p");
@@ -162,15 +188,152 @@
 
       const acoes = document.createElement("div");
       acoes.className = "card-actions";
-      if (!g.meuPapel) {
+      if (!g.meuPapel && !g.privado) {
         acoes.appendChild(criarBotao("Entrar no grupo", "btn-primary", () => executar(entrarNoGrupo(g.id))));
+      } else if (!g.meuPapel && g.solicitacaoPendente) {
+        acoes.appendChild(criarBadge("Solicitação enviada · aguardando o admin", true));
+        acoes.appendChild(criarBotao("Cancelar solicitação", "btn-ghost", () => executar(cancelarSolicitacao(g.id))));
+      } else if (!g.meuPapel) {
+        div.appendChild(criarFormPedido(g));
       } else if (g.meuPapel !== "Admin") {
         acoes.appendChild(criarBadge("Você participa", true));
         acoes.appendChild(criarBotao("Sair do grupo", "btn-ghost", () => executar(sairDoGrupo(g.id))));
       }
-      div.appendChild(acoes);
+      if (acoes.children.length) div.appendChild(acoes);
 
       return div;
+    }
+
+    // Grupo privado: mensagem opcional + "Pedir para entrar"
+    function criarFormPedido(g) {
+      const form = document.createElement("div");
+      form.className = "pedido-entrada";
+
+      const mensagem = document.createElement("textarea");
+      mensagem.maxLength = 300;
+      mensagem.rows = 2;
+      mensagem.placeholder = "Mensagem para o admin (opcional). Ex.: Oi! Sou da turma de Letras.";
+      form.appendChild(mensagem);
+
+      form.appendChild(criarBotao("Pedir para entrar", "btn-primary",
+        () => executar(pedirParaEntrar(g.id, mensagem.value.trim()))));
+      return form;
+    }
+
+    // ─── Solicitações (admin) ──────────────────────────────────
+
+    async function carregarSolicitacoes() {
+      const secao = document.getElementById("secao-solicitacoes");
+      const lista = document.getElementById("lista-solicitacoes");
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}/solicitacoes`);
+        if (!response.ok) throw new Error(await lerErro(response));
+        const solicitacoes = await response.json();
+
+        lista.innerHTML = "";
+        solicitacoes.forEach(s => lista.appendChild(criarItemSolicitacao(s)));
+        secao.hidden = solicitacoes.length === 0;
+      } catch (err) {
+        lista.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted pessoa-item";
+        erro.textContent = `Erro ao carregar solicitações: ${err.message}`;
+        lista.appendChild(erro);
+        secao.hidden = false;
+      }
+    }
+
+    function criarItemSolicitacao(s) {
+      const item = document.createElement("div");
+      item.className = "pessoa-item";
+
+      const info = document.createElement("div");
+      info.className = "pessoa-info";
+      const nome = document.createElement("div");
+      nome.className = "pessoa-nome";
+      const strong = document.createElement("strong");
+      strong.textContent = s.nome;
+      nome.append(strong, ` @${s.nomeUsuario}`);
+      info.appendChild(nome);
+
+      const meta = document.createElement("p");
+      meta.className = "card-meta";
+      meta.append("pediu ", criarTempo(s.dataSolicitacao));
+      info.appendChild(meta);
+
+      if (s.mensagem) {
+        const msg = document.createElement("p");
+        msg.className = "pessoa-mensagem";
+        msg.textContent = `"${s.mensagem}"`;
+        info.appendChild(msg);
+      }
+      item.appendChild(info);
+
+      const acoes = document.createElement("div");
+      acoes.className = "card-actions";
+      acoes.appendChild(criarBotao("Aceitar", "btn-primary", () => responderSolicitacao(s.id, "aceitar")));
+      acoes.appendChild(criarBotao("Recusar", "btn-ghost", () => responderSolicitacao(s.id, "recusar")));
+      item.appendChild(acoes);
+
+      return item;
+    }
+
+    async function responderSolicitacao(id, acao) {
+      const msgEl = document.getElementById("grupoMsg");
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}/solicitacoes/${id}/${acao}`, { method: "POST" });
+        if (!response.ok) throw new Error(await lerErro(response));
+        msgEl.className = "msg";
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.className = "msg error";
+      }
+      carregarGrupo();  // atualiza contagem de membros, solicitações e lista de membros
+    }
+
+    // ─── Membros ───────────────────────────────────────────────
+
+    async function carregarMembros() {
+      const lista = document.getElementById("lista-membros");
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}/membros`);
+        if (!response.ok) throw new Error(await lerErro(response));
+        const membros = await response.json();
+
+        lista.innerHTML = "";
+        membros.forEach(m => lista.appendChild(criarItemMembro(m)));
+      } catch (err) {
+        lista.innerHTML = "";
+        const erro = document.createElement("p");
+        erro.className = "text-muted pessoa-item";
+        erro.textContent = `Erro ao carregar membros: ${err.message}`;
+        lista.appendChild(erro);
+      }
+    }
+
+    function criarItemMembro(m) {
+      const item = document.createElement("div");
+      item.className = "pessoa-item";
+
+      const info = document.createElement("div");
+      info.className = "pessoa-info";
+      const nome = document.createElement("div");
+      nome.className = "pessoa-nome";
+      const strong = document.createElement("strong");
+      strong.textContent = m.nome;
+      nome.append(strong, ` @${m.nomeUsuario}`);
+      if (m.papel === "Admin") nome.appendChild(criarBadge("Admin", true));
+      if (m.papel === "Moderador") nome.appendChild(criarBadge("Moderador", true));
+      if (!m.ativo) nome.appendChild(criarBadge("Conta desativada"));
+      info.appendChild(nome);
+
+      const meta = document.createElement("p");
+      meta.className = "card-meta";
+      meta.textContent = `no grupo desde ${new Date(m.dataEntrada).toLocaleDateString("pt-BR")}`;
+      info.appendChild(meta);
+
+      item.appendChild(info);
+      return item;
     }
 
     // Roda entrar/sair, mostra erro se houver e recarrega o grupo

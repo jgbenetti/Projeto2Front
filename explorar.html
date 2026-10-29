@@ -89,9 +89,19 @@
       }
     }
 
-    // Botões de cada card: entrar, ou sair se já for membro (admin já tem o selo no título)
+    // Botões de cada card: entrar (público), pedir para entrar (privado), ou sair se já for membro
+    // (admin já tem o selo no título)
     function acoesExplorar(grupo) {
       if (grupo.meuPapel === "Admin") return [];
+      if (!grupo.meuPapel && grupo.privado) {
+        if (grupo.solicitacaoPendente) return [criarBadge("Solicitação enviada", true)];
+        // O pedido (com mensagem opcional) é feito na página do grupo
+        const pedir = document.createElement("a");
+        pedir.className = "btn btn-primary";
+        pedir.href = `grupo.html?id=${grupo.id}`;
+        pedir.textContent = "Pedir para entrar";
+        return [pedir];
+      }
       if (grupo.meuPapel) {
         return [
           criarBadge("Você participa", true),

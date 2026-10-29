@@ -476,3 +476,33 @@ textarea:focus {
 .card-clicavel .leitura-grupo,
 .card-clicavel .card-actions { position: relative; z-index: 1; }
 
+/* ─── Solicitações e membros (página do grupo) ───────────────── */
+.badge-alerta { border-color: #c9892b; color: #9a6418; background: #fdf6e7; }
+
+.pedido-entrada { max-width: 480px; margin-top: 0.5rem; }
+.pedido-entrada textarea { min-height: 3.5rem; margin-bottom: 0.5rem; }
+
+.lista-pessoas { padding: 0.25rem 0; }
+.pessoa-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.pessoa-item:last-child { border-bottom: none; }
+.pessoa-info { flex: 1; min-width: 200px; }
+.pessoa-nome { font-size: 0.9rem; color: var(--text); }
+.pessoa-nome .badge { margin-left: 0.3rem; }
+.pessoa-info .card-meta { margin: 0.1rem 0 0; }
+.pessoa-mensagem {
+  margin: 0.4rem 0 0;
+  font-size: 0.875rem;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-style: italic;
+}
+

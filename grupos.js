@@ -13,6 +13,13 @@ function criarCardGrupo(grupo, acoes) {
     titulo.appendChild(link);
     if (grupo.privado) titulo.appendChild(criarBadge("Privado"));
     if (grupo.meuPapel === "Admin") titulo.appendChild(criarBadge("Admin", true));
+    // Para o admin: quantas pessoas pediram para entrar
+    if (grupo.solicitacoesPendentes) {
+        const n = grupo.solicitacoesPendentes;
+        const badge = criarBadge(n === 1 ? "1 solicitação" : `${n} solicitações`);
+        badge.classList.add("badge-alerta");
+        titulo.appendChild(badge);
+    }
     card.appendChild(titulo);
 
     const meta = document.createElement("p");
@@ -57,5 +64,19 @@ async function entrarNoGrupo(id) {
 
 async function sairDoGrupo(id) {
     const res = await apiFetch(`/api/Grupo/${id}/sair`, { method: "POST" });
+    return res.ok ? null : await lerErro(res);
+}
+
+// Grupos privados: pedir para entrar (mensagem opcional) ou desistir do pedido
+async function pedirParaEntrar(id, mensagem) {
+    const res = await apiFetch(`/api/Grupo/${id}/solicitacoes`, {
+        method: "POST",
+        body: JSON.stringify({ mensagem: mensagem || null })
+    });
+    return res.ok ? null : await lerErro(res);
+}
+
+async function cancelarSolicitacao(id) {
+    const res = await apiFetch(`/api/Grupo/${id}/solicitacoes/minha`, { method: "DELETE" });
     return res.ok ? null : await lerErro(res);
 }
