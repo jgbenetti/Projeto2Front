@@ -31,11 +31,36 @@
     </div>
     <p id="grupoMsg" class="msg"></p>
 
+    <!-- Editar grupo (só o admin) -->
+    <div class="card mt-2" id="formEditarGrupo" hidden>
+      <h2>Editar grupo</h2>
+      <div class="form-group">
+        <label for="editNome">Nome</label>
+        <input type="text" id="editNome" maxlength="100"/>
+      </div>
+      <div class="form-group">
+        <label for="editDescricao">Descrição</label>
+        <textarea id="editDescricao" maxlength="1000" rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label class="checkbox-row">
+          <input type="checkbox" id="editPrivado" onchange="atualizarAvisoPublico()"/>
+          Grupo privado (aparece em "Explorar grupos", mas para entrar é preciso pedir e ser aceito)
+        </label>
+      </div>
+      <p id="avisoVirarPublico" class="msg aviso" hidden></p>
+      <div class="card-actions">
+        <button class="btn btn-primary" onclick="SalvarGrupo()">Salvar</button>
+        <button class="btn btn-ghost" onclick="mostrarFormEditarGrupo(false)">Cancelar</button>
+      </div>
+      <p id="editarGrupoMsg" class="msg"></p>
+    </div>
+
     <p id="aviso-privado" class="msg aviso" hidden>
       🔒 Este grupo é privado. Só membros veem as leituras, as discussões e quem participa.
     </p>
 
-    <!-- Solicitações para entrar (só o admin vê) -->
+    <!-- Solicitações para entrar (admin e moderadores veem) -->
     <div id="secao-solicitacoes" hidden>
       <p class="section-title mt-3">Solicitações pendentes</p>
       <div id="lista-solicitacoes" class="card lista-pessoas"></div>
@@ -89,6 +114,27 @@
         <p id="leituraMsg" class="msg"></p>
       </div>
 
+      <!-- Editar datas de uma leitura (só o admin) -->
+      <div class="card" id="formDatas" hidden>
+        <h2 id="formDatasTitulo">Editar datas</h2>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="editInicio">Início</label>
+            <input type="date" id="editInicio"/>
+          </div>
+          <div class="form-group">
+            <label for="editFim">Fim</label>
+            <input type="date" id="editFim"/>
+          </div>
+        </div>
+        <p id="avisoJaComecou" class="dica" hidden>A leitura já começou, então só a data de fim pode mudar.</p>
+        <div class="card-actions mt-1">
+          <button class="btn btn-primary" onclick="SalvarDatas()">Salvar datas</button>
+          <button class="btn btn-ghost" onclick="fecharEdicaoDatas()">Cancelar</button>
+        </div>
+        <p id="datasMsg" class="msg"></p>
+      </div>
+
       <div id="secao-andamento" hidden>
         <p class="subsection-title">Em andamento</p>
         <div id="lista-andamento" class="cards-grid"></div>
@@ -110,6 +156,21 @@
       <p class="section-title mt-3">Membros</p>
       <div id="lista-membros" class="card lista-pessoas">
         <p class="text-muted pessoa-item">Carregando...</p>
+      </div>
+
+      <!-- Zona de perigo (só o admin) -->
+      <div id="secao-perigo" hidden>
+        <p class="section-title mt-3">Zona de perigo</p>
+        <div class="card zona-perigo">
+          <p>Excluir o grupo apaga <strong>todas</strong> as leituras, tópicos, mensagens, membros e solicitações.
+             Isso não pode ser desfeito. (Os livros continuam no catálogo.)</p>
+          <div class="form-group">
+            <label for="confirmaNome">Digite o nome do grupo para confirmar</label>
+            <input type="text" id="confirmaNome" autocomplete="off"/>
+          </div>
+          <button class="btn btn-danger" id="btnExcluirGrupo" onclick="ExcluirGrupo()" disabled>Excluir grupo</button>
+          <p id="excluirGrupoMsg" class="msg"></p>
+        </div>
       </div>
 
     </div>
@@ -156,7 +217,8 @@
         }
 
         document.getElementById("secao-solicitacoes").hidden = true;
-        if (grupo.meuPapel === "Admin") carregarSolicitacoes();
+        if (podeModerar()) carregarSolicitacoes();
+        document.getElementById("secao-perigo").hidden = grupo.meuPapel !== "Admin";
       } catch (err) {
         header.innerHTML = "";
         const erro = document.createElement("p");
@@ -166,6 +228,11 @@
       }
     }
 
+    // Admin e moderadores respondem solicitações e apagam mensagens dos outros
+    function podeModerar() {
+      return grupo.meuPapel === "Admin" || grupo.meuPapel === "Moderador";
+    }
+
     function criarCabecalho(g) {
       const div = document.createElement("div");
 
@@ -173,6 +240,7 @@
       titulo.textContent = g.nome;
       if (g.privado) titulo.appendChild(criarBadge("Privado"));
       if (g.meuPapel === "Admin") titulo.appendChild(criarBadge("Admin", true));
+      if (g.meuPapel === "Moderador") titulo.appendChild(criarBadge("Moderador", true));
       div.appendChild(titulo);
 
       const meta = document.createElement("p");
@@ -199,6 +267,8 @@
       } else if (g.meuPapel !== "Admin") {
         acoes.appendChild(criarBadge("Você participa", true));
         acoes.appendChild(criarBotao("Sair do grupo", "btn-ghost", () => executar(sairDoGrupo(g.id))));
+      } else {
+        acoes.appendChild(criarBotao("Editar grupo", "btn-outline", () => mostrarFormEditarGrupo(true)));
       }
       if (acoes.children.length) div.appendChild(acoes);
 
@@ -334,7 +404,44 @@
       info.appendChild(meta);
 
       item.append(criarAvatar(m.nome, m.fotoPerfilUrl), info);
+
+      // Admin: promover/rebaixar moderador e remover do grupo (o próprio admin não muda)
+      if (grupo.meuPapel === "Admin" && m.papel !== "Admin") {
+        const acoes = document.createElement("div");
+        acoes.className = "card-actions";
+        const ehModerador = m.papel === "Moderador";
+        acoes.appendChild(criarBotao(ehModerador ? "Remover moderador" : "Tornar moderador", "btn-ghost",
+          () => alterarPapel(m, ehModerador ? "Membro" : "Moderador")));
+        acoes.appendChild(criarBotao("Remover do grupo", "btn-ghost texto-perigo", () => removerMembro(m)));
+        item.appendChild(acoes);
+      }
       return item;
+    }
+
+    async function alterarPapel(m, papel) {
+      await acaoDoAdmin(apiFetch(`/api/Grupo/${grupoId}/membros/${m.usuarioId}/papel`, {
+        method: "PUT",
+        body: JSON.stringify({ papel })
+      }));
+    }
+
+    async function removerMembro(m) {
+      if (!confirm(`Remover ${m.nome} do grupo? As mensagens que ${m.nome} escreveu continuam no fórum.`)) return;
+      await acaoDoAdmin(apiFetch(`/api/Grupo/${grupoId}/membros/${m.usuarioId}`, { method: "DELETE" }));
+    }
+
+    // Roda uma chamada do admin, mostra o erro (se houver) e recarrega a página do grupo
+    async function acaoDoAdmin(chamada) {
+      const msgEl = document.getElementById("grupoMsg");
+      try {
+        const response = await chamada;
+        if (!response.ok) throw new Error(await lerErro(response));
+        msgEl.className = "msg";
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.className = "msg error";
+      }
+      carregarGrupo();
     }
 
     // Roda entrar/sair, mostra erro se houver e recarrega o grupo
@@ -385,10 +492,11 @@
       }
     }
 
-    // Só o admin vê o botão de cancelar (leituras encerradas ficam no histórico)
+    // Só o admin vê os botões (leituras encerradas ficam no histórico, sem edição)
     function acoesLeitura(leitura) {
       if (grupo.meuPapel !== "Admin" || leitura.status === "Encerrada") return [];
-      return [criarBotao("Cancelar leitura", "btn-danger", async () => {
+      return [criarBotao("Editar datas", "btn-outline", () => abrirEdicaoDatas(leitura)),
+              criarBotao("Cancelar leitura", "btn-danger", async () => {
         const aviso = leitura.totalTopicos
           ? `Cancelar a leitura de "${leitura.livroTitulo}"? Os ${leitura.totalTopicos} tópico(s) da discussão também serão apagados.`
           : `Cancelar a leitura de "${leitura.livroTitulo}"?`;
@@ -401,6 +509,130 @@
         }
         carregarLeituras();
       })];
+    }
+
+    // ─── Editar grupo ──────────────────────────────────────────
+
+    function mostrarFormEditarGrupo(mostrar) {
+      document.getElementById("formEditarGrupo").hidden = !mostrar;
+      if (!mostrar) return;
+      document.getElementById("editNome").value = grupo.nome;
+      document.getElementById("editDescricao").value = grupo.descricao || "";
+      document.getElementById("editPrivado").checked = grupo.privado;
+      document.getElementById("editarGrupoMsg").className = "msg";
+      atualizarAvisoPublico();
+      document.getElementById("editNome").focus();
+    }
+
+    // Avisa que, ao virar público, quem estava esperando entra automaticamente
+    function atualizarAvisoPublico() {
+      const aviso = document.getElementById("avisoVirarPublico");
+      const vaiVirarPublico = grupo.privado && !document.getElementById("editPrivado").checked;
+      const n = grupo.solicitacoesPendentes || 0;
+      aviso.hidden = !vaiVirarPublico;
+      aviso.textContent = n
+        ? `O grupo vai ficar público: qualquer pessoa poderá entrar e ver as leituras. ${n === 1 ? "A solicitação pendente será aceita" : `As ${n} solicitações pendentes serão aceitas`} automaticamente.`
+        : "O grupo vai ficar público: qualquer pessoa poderá entrar e ver as leituras e discussões.";
+    }
+
+    async function SalvarGrupo() {
+      const msgEl = document.getElementById("editarGrupoMsg");
+      const nome = document.getElementById("editNome").value.trim();
+      if (!nome) {
+        msgEl.textContent = "O grupo precisa de um nome.";
+        msgEl.className = "msg error";
+        return;
+      }
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}`, {
+          method: "PUT",
+          body: JSON.stringify({
+            nome,
+            descricao: document.getElementById("editDescricao").value.trim() || null,
+            privado: document.getElementById("editPrivado").checked
+          })
+        });
+        if (!response.ok) throw new Error(await lerErro(response));
+        mostrarFormEditarGrupo(false);
+        carregarGrupo();
+      } catch (err) {
+        msgEl.textContent = `Erro ao salvar: ${err.message}`;
+        msgEl.className = "msg error";
+      }
+    }
+
+    // ─── Editar datas de uma leitura ───────────────────────────
+
+    let leituraEmEdicao = null;
+
+    function abrirEdicaoDatas(leitura) {
+      leituraEmEdicao = leitura;
+      const jaComecou = leitura.status === "EmAndamento";
+      const inicio = document.getElementById("editInicio");
+      const fim = document.getElementById("editFim");
+
+      document.getElementById("formDatasTitulo").textContent = `Editar datas · ${leitura.livroTitulo}`;
+      inicio.value = leitura.dataInicio;
+      fim.value = leitura.dataFim;
+      // Já começou: o início fica travado (a API não deixa mudar para o passado)
+      inicio.disabled = jaComecou;
+      inicio.min = jaComecou ? "" : hojeIso();
+      fim.min = hojeIso();
+      document.getElementById("avisoJaComecou").hidden = !jaComecou;
+      document.getElementById("datasMsg").className = "msg";
+
+      const form = document.getElementById("formDatas");
+      form.hidden = false;
+      form.scrollIntoView({ block: "center" });
+    }
+
+    function fecharEdicaoDatas() {
+      document.getElementById("formDatas").hidden = true;
+      leituraEmEdicao = null;
+    }
+
+    async function SalvarDatas() {
+      const msgEl = document.getElementById("datasMsg");
+      const dataInicio = document.getElementById("editInicio").value;
+      const dataFim = document.getElementById("editFim").value;
+
+      if (!dataInicio || !dataFim) {
+        msgEl.textContent = "Preencha as duas datas.";
+        msgEl.className = "msg error";
+        return;
+      }
+      try {
+        const response = await apiFetch(`/api/Leitura/${leituraEmEdicao.id}`, {
+          method: "PUT",
+          body: JSON.stringify({ dataInicio, dataFim })
+        });
+        if (!response.ok) throw new Error(await lerErro(response));
+        fecharEdicaoDatas();
+        carregarLeituras();
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.className = "msg error";
+      }
+    }
+
+    // ─── Excluir grupo ─────────────────────────────────────────
+
+    // O botão só libera quando o nome digitado é exatamente o do grupo
+    document.getElementById("confirmaNome").addEventListener("input", e => {
+      document.getElementById("btnExcluirGrupo").disabled = e.target.value.trim() !== grupo.nome;
+    });
+
+    async function ExcluirGrupo() {
+      const msgEl = document.getElementById("excluirGrupoMsg");
+      if (document.getElementById("confirmaNome").value.trim() !== grupo.nome) return;
+      try {
+        const response = await apiFetch(`/api/Grupo/${grupoId}`, { method: "DELETE" });
+        if (!response.ok) throw new Error(await lerErro(response));
+        window.location.href = "dashboard.html";
+      } catch (err) {
+        msgEl.textContent = `Erro ao excluir: ${err.message}`;
+        msgEl.className = "msg error";
+      }
     }
 
     // ─── Agendar leitura ───────────────────────────────────────

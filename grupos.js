@@ -13,6 +13,7 @@ function criarCardGrupo(grupo, acoes) {
     titulo.appendChild(link);
     if (grupo.privado) titulo.appendChild(criarBadge("Privado"));
     if (grupo.meuPapel === "Admin") titulo.appendChild(criarBadge("Admin", true));
+    if (grupo.meuPapel === "Moderador") titulo.appendChild(criarBadge("Moderador", true));
     // Para o admin: quantas pessoas pediram para entrar
     if (grupo.solicitacoesPendentes) {
         const n = grupo.solicitacoesPendentes;

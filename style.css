@@ -565,3 +565,8 @@ textarea:focus {
 /* ─── Dica abaixo de um campo ───────────────────────────────── */
 .dica { font-size: 0.78rem; color: var(--muted); margin: 0.35rem 0 0; }
 .dica.dica-erro { color: var(--danger); }
+
+/* Botão desabilitado (ex.: "Excluir grupo" até digitar o nome) */
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+input:disabled { background: #f3f2ee; color: var(--muted); cursor: not-allowed; }
+
