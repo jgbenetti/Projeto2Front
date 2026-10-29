@@ -461,3 +461,18 @@ textarea:focus {
 .atividade-meta { margin: 0.15rem 0 0.25rem; }
 .atividade-trecho { font-size: 0.85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* ─── Card de leitura clicável ("stretched link") ────────────── */
+/* O link do título ganha um ::after que cobre o card todo, então clicar em qualquer
+   lugar abre a discussão. Continua sendo um link de verdade: Tab + Enter, abrir em nova aba etc. */
+.card-clicavel { position: relative; transition: border-color 0.15s, box-shadow 0.15s; }
+.card-clicavel:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05); }
+.link-card { color: inherit; text-decoration: none; }
+.link-card::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.link-card:focus-visible { outline: none; }
+.link-card:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card-clicavel:hover .link-card { color: var(--accent); }
+
+/* Links e botões dentro do card ficam por cima da área clicável */
+.card-clicavel .leitura-grupo,
+.card-clicavel .card-actions { position: relative; z-index: 1; }
+

@@ -29,7 +29,8 @@ function criarCapa(leitura) {
     return img;
 }
 
-// Card de uma leitura. opcoes.mostrarGrupo: exibe o nome do grupo; opcoes.acoes: botões extras
+// Card de uma leitura. Clicar no card abre a discussão (a não ser com opcoes.semDiscussao,
+// usado na própria página da leitura). opcoes.mostrarGrupo: exibe o nome do grupo; opcoes.acoes: botões extras
 function criarCardLeitura(leitura, opcoes = {}) {
     const card = document.createElement("div");
     card.className = "card card-leitura";
@@ -39,8 +40,18 @@ function criarCardLeitura(leitura, opcoes = {}) {
     const info = document.createElement("div");
     info.className = "leitura-info";
 
+    // O título é o link; o CSS (.link-card) estica a área clicável sobre o card inteiro
     const titulo = document.createElement("h2");
-    titulo.textContent = leitura.livroTitulo;
+    if (opcoes.semDiscussao) {
+        titulo.textContent = leitura.livroTitulo;
+    } else {
+        card.classList.add("card-clicavel");
+        const link = document.createElement("a");
+        link.className = "link-card";
+        link.href = `leitura.html?id=${leitura.id}`;
+        link.textContent = leitura.livroTitulo;
+        titulo.appendChild(link);
+    }
     info.appendChild(titulo);
 
     const autor = document.createElement("p");
@@ -60,6 +71,13 @@ function criarCardLeitura(leitura, opcoes = {}) {
     datas.className = "card-meta";
     datas.textContent = `${formatarData(leitura.dataInicio)} a ${formatarData(leitura.dataFim)}`;
     info.appendChild(datas);
+
+    if (!opcoes.semDiscussao && leitura.totalTopicos) {
+        const topicos = document.createElement("p");
+        topicos.className = "card-meta";
+        topicos.textContent = `${textoDias(leitura.totalTopicos, "tópico", "tópicos")} na discussão`;
+        info.appendChild(topicos);
+    }
 
     if (leitura.status === "EmAndamento") {
         const barra = document.createElement("div");
@@ -85,20 +103,14 @@ function criarCardLeitura(leitura, opcoes = {}) {
         info.appendChild(criarBadge("Encerrada"));
     }
 
-    // Link para a discussão (a não ser na própria página da leitura) + botões extras
-    const rodape = document.createElement("div");
-    rodape.className = "card-actions mt-1";
-    if (!opcoes.semDiscussao) {
-        const discussao = document.createElement("a");
-        discussao.className = "btn btn-outline";
-        discussao.href = `leitura.html?id=${leitura.id}`;
-        discussao.textContent = leitura.totalTopicos ? `Discussão (${leitura.totalTopicos})` : "Discussão";
-        rodape.appendChild(discussao);
+    // Botões extras (ex.: "Cancelar leitura" para o admin)
+    const botoes = opcoes.acoes ? opcoes.acoes(leitura) : [];
+    if (botoes.length) {
+        const rodape = document.createElement("div");
+        rodape.className = "card-actions mt-1";
+        botoes.forEach(el => rodape.appendChild(el));
+        info.appendChild(rodape);
     }
-    if (opcoes.acoes) {
-        opcoes.acoes(leitura).forEach(el => rodape.appendChild(el));
-    }
-    if (rodape.children.length) info.appendChild(rodape);
 
     card.appendChild(info);
     return card;
